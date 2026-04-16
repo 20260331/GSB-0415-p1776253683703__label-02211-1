@@ -16,6 +16,21 @@
         />
       </div>
     </div>
+    <!-- 常用网站栏 -->
+    <div class="bookmarks-bar" v-if="bookmarks.length > 0 || currentPage !== 'home'">
+      <button class="add-bookmark" @click="addBookmark" title="添加当前页到常用">⭐</button>
+      <div class="bookmarks-list">
+        <div
+          v-for="(bookmark, i) in bookmarks"
+          :key="i"
+          class="bookmark-item"
+          @click="goTo(bookmark.url)"
+        >
+          <span>{{ bookmark.title }}</span>
+          <span class="bookmark-delete" @click.stop="deleteBookmark(i)">×</span>
+        </div>
+      </div>
+    </div>
     <div class="browser-tabs">
       <div
         v-for="(tab, i) in tabs"
@@ -80,6 +95,31 @@ const searchQuery = ref('')
 const browseHistory = ref(['home'])
 const historyIdx = ref(0)
 const loading = ref(false)
+// 常用书签
+const bookmarks = ref(JSON.parse(localStorage.getItem('browserBookmarks') || '[]'))
+
+function saveBookmarks() {
+  localStorage.setItem('browserBookmarks', JSON.stringify(bookmarks.value))
+}
+
+function addBookmark() {
+  const currentTab = tabs.value[activeTab.value]
+  if (currentTab.url === 'home') return
+  const exists = bookmarks.value.some(b => b.url === currentTab.url)
+  if (exists) return
+  bookmarks.value.push({
+    title: currentTab.title,
+    url: currentTab.url
+  })
+  saveBookmarks()
+  logger.info('Browser', `Added bookmark: ${currentTab.title}`)
+}
+
+function deleteBookmark(i) {
+  const removed = bookmarks.value.splice(i, 1)
+  saveBookmarks()
+  logger.info('Browser', `Removed bookmark: ${removed[0]?.title}`)
+}
 
 const currentPage = computed(() => tabs.value[activeTab.value]?.url || 'home')
 const pageDomain = computed(() => {
@@ -321,7 +361,65 @@ function closeTab(i) {
 }
 .tab.active {
   background: #1e1e1e;
-  color: #e0e0e0;
+  color: #ffffff;
+  border-top: 2px solid #007aff;
+  box-shadow: 0 -2px 8px rgba(0, 122, 255, 0.2);
+  font-weight: 500;
+}
+/* 常用书签栏样式 */
+.bookmarks-bar {
+  display: flex;
+  align-items: center;
+  background: #2a2a2a;
+  padding: 2px 8px;
+  gap: 8px;
+  border-bottom: 1px solid #333;
+}
+.add-bookmark {
+  background: none;
+  border: none;
+  color: #999;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.add-bookmark:hover {
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+}
+.bookmarks-list {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  flex: 1;
+}
+.bookmark-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #999;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bookmark-item:hover {
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+}
+.bookmark-delete {
+  font-size: 12px;
+  opacity: 0;
+  cursor: pointer;
+  margin-left: 4px;
+}
+.bookmark-item:hover .bookmark-delete {
+  opacity: 0.7;
+}
+.bookmark-delete:hover {
+  opacity: 1;
 }
 .tab-close {
   font-size: 14px;
