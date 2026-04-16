@@ -15,6 +15,22 @@
           spellcheck="false"
         />
       </div>
+      <button class="bookmark-btn" @click="toggleBookmark" :title="isBookmarked ? '移除书签' : '添加书签'">
+        {{ isBookmarked ? '⭐' : '☆' }}
+      </button>
+    </div>
+    <div class="bookmarks-bar" v-if="bookmarks.length > 0">
+      <div
+        v-for="(bookmark, i) in bookmarks"
+        :key="i"
+        class="bookmark-item"
+        @click="openBookmark(bookmark)"
+        @contextmenu.prevent="removeBookmark(i)"
+        :title="bookmark.url"
+      >
+        <span class="bookmark-icon">{{ getFavicon(bookmark.url) }}</span>
+        <span class="bookmark-title">{{ bookmark.title }}</span>
+      </div>
     </div>
     <div class="browser-tabs">
       <div
@@ -80,12 +96,19 @@ const searchQuery = ref('')
 const browseHistory = ref(['home'])
 const historyIdx = ref(0)
 const loading = ref(false)
+const bookmarks = ref(JSON.parse(localStorage.getItem('browserBookmarks') || '[]'))
 
 const currentPage = computed(() => tabs.value[activeTab.value]?.url || 'home')
 const pageDomain = computed(() => {
   try {
     return new URL(currentPage.value).hostname
   } catch { return currentPage.value }
+})
+
+const isBookmarked = computed(() => {
+  const currentUrl = currentPage.value
+  if (currentUrl === 'home') return false
+  return bookmarks.value.some(b => b.url === currentUrl)
 })
 
 const simulatedPages = {
@@ -288,6 +311,65 @@ function closeTab(i) {
   if (activeTab.value >= tabs.value.length) activeTab.value = tabs.value.length - 1
   logger.debug('Browser', `Closed tab: ${title}`)
 }
+
+function saveBookmarks() {
+  localStorage.setItem('browserBookmarks', JSON.stringify(bookmarks.value))
+}
+
+function toggleBookmark() {
+  const currentUrl = currentPage.value
+  if (currentUrl === 'home') return
+  
+  const index = bookmarks.value.findIndex(b => b.url === currentUrl)
+  if (index >= 0) {
+    bookmarks.value.splice(index, 1)
+    logger.debug('Browser', `Removed bookmark: ${currentUrl}`)
+  } else {
+    const currentTab = tabs.value[activeTab.value]
+    bookmarks.value.push({
+      title: currentTab.title,
+      url: currentUrl
+    })
+    logger.debug('Browser', `Added bookmark: ${currentTab.title}`)
+  }
+  saveBookmarks()
+}
+
+function openBookmark(bookmark) {
+  const index = tabs.value.findIndex(t => t.url === bookmark.url)
+  if (index >= 0) {
+    switchTab(index)
+  } else {
+    newTab()
+    setTimeout(() => {
+      goTo(bookmark.url)
+    }, 10)
+  }
+}
+
+function removeBookmark(i) {
+  const title = bookmarks.value[i].title
+  bookmarks.value.splice(i, 1)
+  saveBookmarks()
+  logger.debug('Browser', `Removed bookmark: ${title}`)
+}
+
+function getFavicon(url) {
+  try {
+    const domain = new URL(url).hostname.replace('www.', '')
+    const icons = {
+      'github.com': '🐙',
+      'vuejs.org': '💚',
+      'developer.mozilla.org': '📖',
+      'stackoverflow.com': '📋',
+      'google.com': '🔍',
+      'baidu.com': '🔎'
+    }
+    return icons[domain] || '📄'
+  } catch {
+    return '📄'
+  }
+}
 </script>
 
 <style scoped>
@@ -321,7 +403,23 @@ function closeTab(i) {
 }
 .tab.active {
   background: #1e1e1e;
-  color: #e0e0e0;
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 -2px 8px rgba(79, 172, 254, 0.3);
+  border-top: 2px solid #4facfe;
+  position: relative;
+  z-index: 1;
+}
+
+.tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #4facfe, #00f2fe);
+  border-radius: 1px;
 }
 .tab-close {
   font-size: 14px;
@@ -373,6 +471,55 @@ function closeTab(i) {
   outline: none;
   color: #e0e0e0;
   font-size: 13px;
+}
+.bookmark-btn {
+  background: none;
+  border: none;
+  color: #999;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+.bookmark-btn:hover {
+  background: rgba(255,255,255,0.1);
+  color: #ffd700;
+  transform: scale(1.1);
+}
+.bookmarks-bar {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+  background: #252525;
+  border-bottom: 1px solid #333;
+  overflow-x: auto;
+  min-height: 28px;
+}
+.bookmark-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #999;
+  white-space: nowrap;
+  transition: all 0.2s;
+  max-width: 150px;
+}
+.bookmark-item:hover {
+  background: rgba(79, 172, 254, 0.15);
+  color: #4facfe;
+}
+.bookmark-icon {
+  font-size: 14px;
+}
+.bookmark-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .browser-content {
   flex: 1;
